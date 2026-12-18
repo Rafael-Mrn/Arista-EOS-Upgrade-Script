@@ -5,156 +5,80 @@
 3. Install ndr extension (Copy file to extension partition, Install extension, Copy installed 
    extension to boot-extensions for boot persistance)) 
 '''
-from initialize import (
-    enterPassword,
-    HostnamesAndIPs,
-    printDeviceList,
-    getHTTPServerIP,
-    installNDROption
-)
-from upgrade import(
-    concurrentExecutor,
-    copyFiletoFlash,
-    verifySHA512,
-    changeBootConfig,
-    reload,
-    forceConnect,
-    installNDR
+from .initialize import (
+    enter_password,
+    get_hostnames_and_ips,
+    print_targeted_devices,
+    get_http_server_ip,
+    install_ndr_option
 )
 
-from threading import Timer
-import sys
-import time
+from .switch import Switch
+from .upgrade import UpgradeManager
 
 def main():
-    #Defines user password at runtime
-    user = input("Enter the user to access the switches: ")
-    password = enterPassword() 
-
-    ''' 
-    Instead of asking for exact string you can ask for version (ie. 4.34.8M) 
-    then ask for architecture (ie. 32-bit or 64-bit). Once this information is defined, build the
-    respective .swi and .swix file name strings.
-
-    Before you continue, ask "is this the correct version?: ie. EOS64-4.34.8M"
-    '''
-
-
     #Specifies target EOS Version string to define image and extensions filename string
-    EOS_VERSION = input("Enter new EOS Version as a string (ie. EOS-4.34.4M): ")
-    print(f"The target EOS is {EOS_VERSION}")
-    EOS_IMAGE = f"{EOS_VERSION}.swi"
+    EOS_TARGET_VERSION = input("Enter new EOS Version as a string (ie. 4.34.4M): ")
+    print(f"The target EOS is {EOS_TARGET_VERSION}")
 
     #Let's the user specify devices to update, collects management IPs
-    hostname_to_IP_dicionary = HostnamesAndIPs()
+    hostnames_and_ips = get_hostnames_and_ips()
     print("The following devices will be updated.")
-    printDeviceList(hostname_to_IP_dicionary)
+    print_targeted_devices(hostnames_and_ips)
+    
+    #Defines user password at runtime
+    username = input("Enter the user to access the switches: ")
+    password = enter_password() 
 
     #Populates device list using IP values from hostname_and_IP dictionary
-    deviceList = []
-    for host, ip in hostname_to_IP_dicionary.items():
-        device = {
-            "device_type": "arista_eos",
-            "host" : host,
-            "ip": ip,
-            "username": user,
-            "password": password
-        }
-        deviceList.append(device)
-
-    httpServerIP = getHTTPServerIP()
+    device_list = []
+    for hostname, ip in hostnames_and_ips.items():
+        device_list.append(Switch("arista_eos", hostname, ip, username, password))
+    
+    # Define the http server IP to transfer files from
+    http_server_ip = get_http_server_ip()
 
     #Helps define NDR extension filename as a string if True
-    installNDRExtension = installNDROption();
-    if installNDRExtension:
-        EXTENSION_NDR = f"{EOS_VERSION}-NDRSensor.swix"
-        print(f"{EXTENSION_NDR} will be installed after EOS is upgraded.")
+    install_ndr_extension = install_ndr_option()
+    if install_ndr_extension:
+        print(f"The NDR extension will be installed on the switches after EOS is upgraded.")
 
-
-    # COMMAND EXECUTION
+    # INSTANTIATE UpgradeManager
+    upgrade_manager = UpgradeManager(device_list, http_server_ip, EOS_TARGET_VERSION, install_ndr_extension)
     
+    # COMMAND EXECUTION
+    """
     #Copy EOS file to flash
-    print("\n===== COPYING EOS FILE FROM HTTP SERVER TO SWITCHES... ===== ")
-    concurrentExecutor(
-        copyFiletoFlash,
-        deviceList,
-        fileName=EOS_IMAGE,
-        httpServerIP=httpServerIP,
-    )
+    print("\n===== COPYING FILES FROM HTTP SERVER TO SWITCHES... ===== ")
+    upgrade_manager.concurrent_executor(upgrade_manager.copy_eos_to_flash)
     
     # Verify sha512 of eos image copied to flash
-    print(f"\n===== VERIFYING SHA512 FOR {EOS_IMAGE} ON SWITCHES... ===== ")
-    concurrentExecutor(
-        verifySHA512,
-        deviceList,
-        fileName=EOS_IMAGE,
-    )
+    print(f"\n===== VERIFYING SHA512 FOR COPIED FILES ON SWITCHES... ===== ")
+    upgrade_manager.concurrent_executor(upgrade_manager.verify_eos_sha512)
+    
 
-    # Copy respective NDR extension to switches and verify sha512
-    if installNDRExtension:
-        print("\n===== COPYING NDR EXTENSION FROM HTTP SERVER TO SWITCHES... =====")
-        concurrentExecutor(
-                copyFiletoFlash,
-                deviceList,
-                fileName=EXTENSION_NDR,
-                httpServerIP=httpServerIP,
-            )
-        
-        print(f"\n===== VERIFYING SHA512 FOR {EXTENSION_NDR} ON SWITCHES... ===== ")
-        concurrentExecutor(
-                verifySHA512,
-                deviceList,
-                fileName=EXTENSION_NDR,
-            )
-    
-    
     # Change boot config to new eos image
     print("\n===== CHANGING BOOT CONFIG ON SWITCHES TO THE TARGET EOS IMAGE... =====")
-    concurrentExecutor(
-        changeBootConfig,
-        deviceList,
-        eosImage=EOS_IMAGE
-    )
+    upgrade_manager.concurrent_executor(upgrade_manager.change_boot_config)
 
-    
+    """
     print("\n===== RELOADING SWITCHES, THIS MAY TAKE A WHILE... =====")
-    concurrentExecutor(
-        reload,
-        deviceList
-    )
-
+    upgrade_manager.concurrent_executor(upgrade_manager.reload)
+    
+    
     # Give time for devices to reboot
     print("\n===== WAITING FOR DEVICES TO REBOOT, PLEASE ALLOW A FEW MINUTES... =====")
-    # Shorter sleep time for 64-bit devices since they reboot faster
-    if ("EOS64" in EOS_VERSION):
-        print("\nTime to wait: 4 minutes")
-        time.sleep(240)
-    else:
-        print("\nTime to wait: 8 minutes")
-        time.sleep(480)
-    
-    print("\n===== TRYING TO RECONNECT AFTER REBOOT... =====")
-    concurrentExecutor(
-        forceConnect,
-        deviceList
-    )
-    
-    if installNDRExtension:
-        # Install NDR Extension
-        print("\n===== INSTALLING NDR EXTENSION ON ALL SWITCHES... =====")
-        concurrentExecutor(
-            installNDR,
-            deviceList,
-            ndrExtension=EXTENSION_NDR
-        )
-    
-    
-        
+    upgrade_manager.concurrent_executor(upgrade_manager.put_threads_to_sleep_before_force_connect)
 
-    #PLEASE CREATE PROPER TEST FUNCTIONS TO TEST FASTER 
-    #AND TO TEST EACH NEW FUNCITON IN upgrade.py.
-    #Perhaps find a way for the program to run "python -m http.server 8000"
-    #if needed?
+    # Attempt to reconnect to devices to verify they're back up
+    print("\n===== TRYING TO RECONNECT AFTER REBOOT... =====")
+    upgrade_manager.concurrent_executor(upgrade_manager.force_connect)
+
+    # Install NDR extension
+    if install_ndr_extension is True:
+        print("\n===== INSTALLING NDR EXTENSION ON ALL SWITCHES... =====")
+        upgrade_manager.concurrent_executor(upgrade_manager.install_ndr)
+
 
 if __name__ == "__main__":
     main()
