@@ -216,7 +216,10 @@ class UpgradeManager:
         raise RuntimeError(f"Reached maximum connection attempts for {device.hostname}. Reboot is taking longer than normal, please check device")     
             
 
-    def installNDR(self, device: Switch):
+    def install_ndr(self, device: Switch):
+        if self.install_ndr_extension is False:
+            return
+        
         NDR_EXTENSION = f"EOS{device.architecture}-{self.target_version}-NDRSensor.swix"
 
         try:

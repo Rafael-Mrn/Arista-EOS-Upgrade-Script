@@ -73,21 +73,15 @@ def main():
     print("\n===== WAITING FOR DEVICES TO REBOOT, PLEASE ALLOW A FEW MINUTES... =====")
     upgrade_manager.concurrent_executor(upgrade_manager.put_threads_to_sleep_before_force_connect)
 
-    
+    # Attempt to reconnect to devices to verify they're back up
     print("\n===== TRYING TO RECONNECT AFTER REBOOT... =====")
     upgrade_manager.concurrent_executor(upgrade_manager.force_connect)
 
-    """
-    if installNDRExtension:
-        # Install NDR Extension
+    # Install NDR extension
+    if install_ndr_extension is True:
         print("\n===== INSTALLING NDR EXTENSION ON ALL SWITCHES... =====")
-        concurrentExecutor(
-            installNDR,
-            deviceList,
-            ndrExtension=EXTENSION_NDR
-        )
-     """
-    
+        upgrade_manager.concurrent_executor(upgrade_manager.install_ndr)
+
         
 
     #PLEASE CREATE PROPER TEST FUNCTIONS TO TEST FASTER 
