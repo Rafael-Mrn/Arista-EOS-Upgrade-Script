@@ -5,7 +5,7 @@
 3. Install ndr extension (Copy file to extension partition, Install extension, Copy installed 
    extension to boot-extensions for boot persistance)) 
 '''
-from initialize import (
+from .initialize import (
     enter_password,
     get_hostnames_and_ips,
     print_targeted_devices,
@@ -14,10 +14,7 @@ from initialize import (
 )
 
 from .switch import Switch
-
 from .upgrade import UpgradeManager
-
-import time
 
 def main():
     #Specifies target EOS Version string to define image and extensions filename string
@@ -82,12 +79,6 @@ def main():
         print("\n===== INSTALLING NDR EXTENSION ON ALL SWITCHES... =====")
         upgrade_manager.concurrent_executor(upgrade_manager.install_ndr)
 
-        
-
-    #PLEASE CREATE PROPER TEST FUNCTIONS TO TEST FASTER 
-    #AND TO TEST EACH NEW FUNCITON IN upgrade.py.
-    #Perhaps find a way for the program to run "python -m http.server 8000"
-    #if needed?
 
 if __name__ == "__main__":
     main()

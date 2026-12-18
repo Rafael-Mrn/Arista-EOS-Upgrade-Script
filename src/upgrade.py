@@ -247,7 +247,7 @@ class UpgradeManager:
                 #Verify
                 output += "\n" + connection.send_command("show extensions")
                 output += "\n" + connection.send_command("show boot-extensions", expect_string=NDR_EXTENSION)
-                return f"Installed NDR extension successfully for {device.hostname}!\n--- Output from {device.hostname} ---\n{output}"
+                return f"Installed NDR extension successfully for {device.hostname}!"
         except (NetmikoAuthenticationException) as e:
             return f"\n[ERROR] Failed to connect to {device.hostname} (IP: {device.ip}): {e}"
         except (ValueError, NetmikoTimeoutException) as e:

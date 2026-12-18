@@ -58,8 +58,8 @@ class Switch:
                 elif architecture == "i686":
                     return ""
         except (NetmikoAuthenticationException) as e:
-            return f"\n[ERROR] Failed to connect to {self.host} (IP: {self.ip}): \n{e}"
+            return f"\n[ERROR] Failed to connect to {self.hostname} (IP: {self.ip}): \n{e}"
         except (NetmikoTimeoutException, KeyError) as e:
-            return f"\n [ERROR] Couldn't define architecture for {self.host} (IP: {self.ip}). \n{e}"
+            return f"\n [ERROR] Couldn't define architecture for {self.hostname} (IP: {self.ip}). \n{e}"
                 
     

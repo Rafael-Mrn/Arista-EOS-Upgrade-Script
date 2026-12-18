@@ -1,7 +1,5 @@
-import os
 from src.switch import Switch
 from src.upgrade import UpgradeManager
-
 import getpass
 
 username = input("Enter the user to access the switches: ")
@@ -34,11 +32,16 @@ def test_force_connect():
     print("====== TESTING force_connect() ======")
     upgrade_manager.concurrent_executor(upgrade_manager.force_connect)
 
+def test_install_ndr():
+    print("====== TESTING install_ndr() ======")
+    upgrade_manager.concurrent_executor(upgrade_manager.install_ndr)
+
 
 
 #test_change_boot_config()
-test_reload()
-test_put_threads_to_sleep_before_force_connect()
-test_force_connect()
+#test_reload()
+#test_put_threads_to_sleep_before_force_connect()
+#test_force_connect()
+test_install_ndr()
 
 #run using command 'python -m tests.test_upgrade'
